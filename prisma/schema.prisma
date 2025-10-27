@@ -1,0 +1,140 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      String   @default("sales_rep") // sales_rep, manager, admin
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  clients   Client[]
+  quotes    Quote[]
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  company     String
+  email       String?
+  phone       String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quotes      Quote[]
+  
+  @@index([userId])
+}
+
+model Component {
+  id                String   @id @default(cuid())
+  sku               String   @unique
+  name              String
+  description       String?
+  category          String   // motor, controller, cabin, doors, ropes, etc.
+  price             Float
+  supplier          String?
+  technicalSpecs    String?  // JSON string for technical specifications
+  complianceInfo    String?  // JSON string for compliance information
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  quoteComponents   QuoteComponent[]
+  
+  @@index([category])
+  @@index([isActive])
+}
+
+model Quote {
+  id                  String   @id @default(cuid())
+  quoteNumber         String   @unique
+  status              String   @default("draft") // draft, sent, negotiation, won, lost
+  projectType         String   // new-installation, modernization, maintenance, repair
+  buildingType        String   // residential, commercial, hospital, hotel, retail, industrial
+  numFloors           Int?
+  travelHeight        Float?   // in meters
+  capacity            Int?     // in kg
+  speed               Float?   // in m/s
+  machineRoomType     String?  // mrl, mr
+  specialRequirements String?
+  
+  // Pricing
+  laborCost           Float    @default(0)
+  contingencyRate     Float    @default(10) // percentage
+  profitMargin        Float    @default(25) // percentage
+  maintenanceContract String   @default("none") // none, 1-year, 3-year, 5-year
+  warrantyExtension   String   @default("none") // none, 2-year, 5-year
+  finalPrice          Float?
+  
+  // Dates
+  sentAt              DateTime?
+  openedAt            DateTime?
+  wonAt               DateTime?
+  lostAt              DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  // Relations
+  clientId            String
+  client              Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  components          QuoteComponent[]
+  aiConversations     AIConversation[]
+  
+  @@index([clientId])
+  @@index([userId])
+  @@index([status])
+  @@index([quoteNumber])
+}
+
+model QuoteComponent {
+  id              String @id @default(cuid())
+  quantity        Int    @default(1)
+  priceAtTime     Float  // Price when quote was created
+  
+  // Relations
+  quoteId         String
+  quote           Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  componentId     String
+  component       Component @relation(fields: [componentId], references: [id])
+  
+  @@unique([quoteId, componentId])
+}
+
+model AIConversation {
+  id          String   @id @default(cuid())
+  question    String
+  answer      String
+  category    String?  // pricing, compliance, strategy, technical
+  context     String?  // Additional context about the quote/project
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  quoteId     String?
+  quote       Quote?   @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  userId      String?
+  
+  @@index([quoteId])
+  @@index([createdAt])
+}
